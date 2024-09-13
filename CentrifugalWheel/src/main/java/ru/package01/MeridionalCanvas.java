@@ -2,7 +2,7 @@ package ru.package01;
 
 import java.awt.*;
 
-import static ru.package01.MeridionalCalculation.COORDINATES;
+import static ru.package01.Window01.COORDINATES;
 import static ru.package01.Window01.zoomOfMeridional;
 
 public class MeridionalCanvas extends Canvas {

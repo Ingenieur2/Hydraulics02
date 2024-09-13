@@ -1,21 +1,22 @@
 package ru.package01;
 
-import java.awt.*;
 import javax.swing.*;
-
-import java.awt.event.ActionListener;
+import java.awt.*;
 import java.awt.event.ActionEvent;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.util.ArrayList;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.*;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 
-import static ru.package01.MeridionalCalculation.COORDINATES;
 
 public class Window01 {
-
+    public static List<TableRowCoordinates> COORDINATES = new ArrayList<>();
     private final static double PRECISION = 0.00000000000001;
     private final static double ALPHA_1 = 0.28316210710108; //experimental coefficients
     private final static double ALPHA_2 = -0.239175686607085;//experimental coefficients
@@ -690,6 +691,7 @@ public class Window01 {
         listOfLabels3.add(new JLabel("Zoom of meridional, percent"));
         listOfLabels3.add(new JLabel("Zoom of area chart (x), percent"));
         listOfLabels3.add(new JLabel("Zoom of area chart (y), percent"));
+        listOfLabels3.add(new JLabel("Number of threads"));
         listOfLabels3.add(new JLabel("Calculation time, sec"));
 
         for (int i = 0; i < listOfLabels3.size(); i++) {
@@ -716,15 +718,16 @@ public class Window01 {
         }
 
         listOfValues5.get(0).setText("18");
-        listOfValues5.get(1).setText("35");
-        listOfValues5.get(2).setText("9");
+        listOfValues5.get(1).setText("45");
+        listOfValues5.get(2).setText("12");
         listOfValues5.get(3).setText("0");
         listOfValues5.get(4).setText("0.01");
         listOfValues5.get(5).setText("0.0001");
         listOfValues5.get(6).setText("400");
         listOfValues5.get(7).setText("400");
         listOfValues5.get(8).setText("10");
-        listOfValues5.get(9).setText("0.0");
+        listOfValues5.get(9).setText("4");
+        listOfValues5.get(10).setText("0.0");
 
         JButton btnNewButton1 = new JButton("Calculation 1");
         btnNewButton1.addActionListener(new ActionListener() {
@@ -741,34 +744,34 @@ public class Window01 {
                 double betta = Math.toRadians(Double.parseDouble(listOfValues5.get(3).getText()));
                 double step_shroud = Double.parseDouble(listOfValues5.get(4).getText());
                 double step_hub = Double.parseDouble(listOfValues5.get(5).getText());
+                int threadNumber = Integer.parseInt(listOfValues5.get(9).getText());
                 COORDINATES.clear();
                 MeridionalCalculation meridionalCalculation = new MeridionalCalculation(R_2, b_2, R_hub, R_1, R_a, R_b, alpha, betta, step_shroud, step_hub);
 //--------------------------------------------------------------------------------------------------------------------
-                //parallel part of code.  There is no benefits for using it. Used for training multiThreading
-                int threadNumber = 1;
-                int flag = 0;
-                List<Thread> calcThreads = new ArrayList<>();
+                //parallel part of code.
+                CountDownLatch latch = new CountDownLatch(threadNumber);
+                List<List<TableRowCoordinates>> coordinatesList = new CopyOnWriteArrayList<>();
+
                 for (int i = 0; i < threadNumber; i++) {
-                    int finalI = i;
-                    calcThreads.add(new Thread(() -> {
-                        meridionalCalculation.calc(finalI, threadNumber, R_2, b_2, R_hub, R_1, R_a, R_b, alpha, betta, step_shroud, step_hub);
-                    }));
-                    calcThreads.get(finalI).start();
-//                    try {
-//                        calcThreads.get(finalI).join();
-//                    } catch (InterruptedException e) {
-//                        e.printStackTrace();
-//                    }
+                    Integer index = i;
+                    new Thread(() -> {
+                        coordinatesList.add(meridionalCalculation.calc(index, threadNumber, R_2, b_2, R_hub, R_1, R_a, R_b, alpha, betta, step_shroud, step_hub));
+                        latch.countDown();
+                    }).start();
                 }
-//alternative of using "join". A little faster then "join"-way, but not so obvious
-                while (Thread.activeCount() > 2) {
-                    try {
-                        Thread.sleep(50);
-                    } catch (InterruptedException e) {
-                        e.printStackTrace();
-                    }
+                try {
+                    latch.await();
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
                 }
-//--------------------------------------------------------------------------------------------------------------------
+                System.out.println("correct calculation");
+                for (int i = 0; i < threadNumber; i++) {
+                    COORDINATES.addAll(coordinatesList.get(i));
+                }
+                Collections.sort(COORDINATES);
+                System.out.println(COORDINATES.size());
+                System.out.println(coordinatesList.size());
+
                 if (table != null) {
                     frame.getContentPane().remove(scrollPane);
                 }
@@ -794,18 +797,18 @@ public class Window01 {
                 frame.getContentPane().add(scrollPane);
 
                 for (int i = 0; i < COORDINATES.size(); i++) {
-                    COORDINATES.get(i).getIndex();
-                    table.getModel().setValueAt(COORDINATES.get(i).getIndex(), i, 0);
-                    table.getModel().setValueAt(COORDINATES.get(i).getX01(), i, 1);
-                    table.getModel().setValueAt(COORDINATES.get(i).getF1(), i, 2);
-                    table.getModel().setValueAt(COORDINATES.get(i).getX02(), i, 3);
-                    table.getModel().setValueAt(COORDINATES.get(i).getF2(), i, 4);
-                    table.getModel().setValueAt(COORDINATES.get(i).getX_arc(), i, 5);
-                    table.getModel().setValueAt(COORDINATES.get(i).getY_arc(), i, 6);
-                    table.getModel().setValueAt(COORDINATES.get(i).getR_arc(), i, 7);
-                    table.getModel().setValueAt(COORDINATES.get(i).getF(), i, 8);
-                    table.getModel().setValueAt(COORDINATES.get(i).getUx(), i, 9);
-                    table.getModel().setValueAt(COORDINATES.get(i).getVx(), i, 10);
+                    TableRowCoordinates coordinate = COORDINATES.get(i);
+                    table.getModel().setValueAt(coordinate.getIndex(), i, 0);
+                    table.getModel().setValueAt(coordinate.getX01(), i, 1);
+                    table.getModel().setValueAt(coordinate.getF1(), i, 2);
+                    table.getModel().setValueAt(coordinate.getX02(), i, 3);
+                    table.getModel().setValueAt(coordinate.getF2(), i, 4);
+                    table.getModel().setValueAt(coordinate.getX_arc(), i, 5);
+                    table.getModel().setValueAt(coordinate.getY_arc(), i, 6);
+                    table.getModel().setValueAt(coordinate.getR_arc(), i, 7);
+                    table.getModel().setValueAt(coordinate.getF(), i, 8);
+                    table.getModel().setValueAt(coordinate.getUx(), i, 9);
+                    table.getModel().setValueAt(coordinate.getVx(), i, 10);
                 }
 
                 zoomOfMeridional = Double.parseDouble(listOfValues5.get(6).getText()) / 100.0;
@@ -832,11 +835,10 @@ public class Window01 {
                 frame.getContentPane().add(areaChartCanvas);
 
                 double time = (System.currentTimeMillis() - beginTime) / 1000.0;
-                listOfValues5.get(9).setText(String.valueOf(time));
+                listOfValues5.get(10).setText(String.valueOf(time));
             }
         });
-        btnNewButton1.setBounds(x_element + 145, y_element + 775, 120, 20);
+        btnNewButton1.setBounds(x_element + 145, y_element + 800, 120, 20);
         frame.getContentPane().add(btnNewButton1);
-
     }
 }

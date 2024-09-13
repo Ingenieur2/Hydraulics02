@@ -1,6 +1,8 @@
 package ru.package01;
 
-public class TableRowCoordinates {
+import java.util.Objects;
+
+public class TableRowCoordinates implements Comparable<TableRowCoordinates> {
     private int index;
     private double x01;
     private double f1;
@@ -117,5 +119,32 @@ public class TableRowCoordinates {
 
     public void setVx(double vx) {
         this.vx = vx;
+    }
+
+    @Override
+    public int compareTo(TableRowCoordinates coordinates) {
+        return Integer.compare(this.index, coordinates.index);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        TableRowCoordinates that = (TableRowCoordinates) o;
+        return index == that.index && Double.compare(x01, that.x01) == 0
+                && Double.compare(f1, that.f1) == 0
+                && Double.compare(x02, that.x02) == 0
+                && Double.compare(f2, that.f2) == 0
+                && Double.compare(x_arc, that.x_arc) == 0
+                && Double.compare(y_arc, that.y_arc) == 0
+                && Double.compare(R_arc, that.R_arc) == 0
+                && Double.compare(F, that.F) == 0
+                && Double.compare(ux, that.ux) == 0
+                && Double.compare(vx, that.vx) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(index, x01, f1, x02, f2, x_arc, y_arc, R_arc, F, ux, vx);
     }
 }

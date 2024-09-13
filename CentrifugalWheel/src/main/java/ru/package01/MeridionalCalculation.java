@@ -1,12 +1,14 @@
 package ru.package01;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 
 public class MeridionalCalculation {
 
-    public static final Map<Integer, TableRowCoordinates> COORDINATES = new ConcurrentHashMap<>();
+
     private final double R_2;
     private final double b_2;
     private final double R_hub;
@@ -33,8 +35,8 @@ public class MeridionalCalculation {
         this.step_hub = step_hub;
     }
 
-    public void calc(int currentThread, int threadsCount, double R_2, double b_2, double R_hub, double R_1, double R_a, double R_b, double alpha, double betta, double step_shroud, double step_hub) {
-
+    public List<TableRowCoordinates> calc(int currentThread, int threadsCount, double R_2, double b_2, double R_hub, double R_1, double R_a, double R_b, double alpha, double betta, double step_shroud, double step_hub) {
+        List<TableRowCoordinates> coordinates = new ArrayList<>();
         if (betta == 0.0) {
             betta = INFINITELY_SMALL_VALUE;
         }
@@ -104,6 +106,16 @@ public class MeridionalCalculation {
                 if ((x02 > b4) && (x02 <= x_b))
                     f2 = -1.0 * Math.sqrt(Math.pow(R_b, 2.0) - Math.pow(x02 - x_b, 2.0)) + y_b;
                 if (x02 > x_b) f2 = R_hub;
+
+                if (f1 < f2) {
+                    if ((x02 <= b4) && (x02 > 0.0)) {
+                        x02 = (x02 + step_hub / rounding);
+                    } else {
+                        x02 = x02 + 10.0 * step_hub / rounding;
+                    }
+                    continue;
+                }
+
                 if (x02 <= 0.0) diff2 = 0.0;
                 if ((x02 <= b4) && (x02 > 0.0)) diff2 = -1.0 / (Math.tan(betta));
                 if ((x02 > b4) && (x02 <= x_b))
@@ -185,9 +197,10 @@ public class MeridionalCalculation {
             tableRowCoordinates.setF(Math.round(F * countOfStepsShroud) / countOfStepsShroud);
             tableRowCoordinates.setUx(Math.round(ux * 10000.0) / 10000.0);
             tableRowCoordinates.setVx(Math.round(vx * 10000.0) / 10000.0);
-            COORDINATES.put(i, tableRowCoordinates);
+            coordinates.add(tableRowCoordinates);
             x01 = x01 + step_shroud;
             i = i + 1;
         }
+        return coordinates;
     }
 }
